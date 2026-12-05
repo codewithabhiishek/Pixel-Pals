@@ -88,8 +88,9 @@ export function validateSaveData(raw: unknown): SaveData {
     : 0;
 
   // Seamlessly migrate legacy save arrays (e.g. 5 worlds) up to TOTAL_LEVELS
-  const cleared = Array.isArray(p.cleared)
-    ? Array.from({ length: TOTAL_LEVELS }, (_, i) => (typeof p.cleared[i] === 'boolean' ? p.cleared[i] : false))
+  const rawCleared = Array.isArray(p.cleared) ? (p.cleared as unknown[]) : null;
+  const cleared = rawCleared
+    ? Array.from({ length: TOTAL_LEVELS }, (_, i) => (typeof rawCleared[i] === 'boolean' ? rawCleared[i] : false))
     : [...DEFAULT_SAVE.cleared];
 
   // Derive unlocked level: ensure any cleared world automatically unlocks the next world
