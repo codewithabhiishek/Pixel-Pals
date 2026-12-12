@@ -411,6 +411,15 @@ export default function App() {
   useEffect(() => {
     const handleFsChange = () => setIsFullscreen(!!document.fullscreenElement);
     const handleKey = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (
+        (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) ||
+        ev.metaKey ||
+        ev.ctrlKey ||
+        ev.altKey
+      ) {
+        return;
+      }
       if (ev.code === "KeyF" && !ev.repeat) {
         toggleFullscreen();
       }

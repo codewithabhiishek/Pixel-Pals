@@ -181,6 +181,7 @@ export default function GameCanvas(props: Props) {
   useEffect(() => {
     const cv = canvasRef.current;
     if (!cv) return;
+    let bossTimer: number | undefined;
     const engine = new Engine(cv, level, {
       levelIdx,
       score: props.initialScore,
@@ -204,7 +205,8 @@ export default function GameCanvas(props: Props) {
         if (e.type === "death") return;
         if (e.type === "boss") {
           setBossBanner(true);
-          window.setTimeout(() => setBossBanner(false), 2600);
+          if (bossTimer) window.clearTimeout(bossTimer);
+          bossTimer = window.setTimeout(() => setBossBanner(false), 2600);
         } else if (e.type === "clear" || e.type === "victory") {
           setStats({
             score: e.score ?? 0, coins: e.coins ?? 0,
@@ -228,16 +230,16 @@ export default function GameCanvas(props: Props) {
     engine.start();
     const t = window.setTimeout(() => setIntro(false), 2300);
 
+    const isEditableTarget = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+    };
+
     const down = (ev: KeyboardEvent) => {
+      if (isEditableTarget(ev.target) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
       const code = ev.code;
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) ev.preventDefault();
       if (ev.repeat) return;
-
-      // 'F' key toggles Fullscreen / zoom for big screens and laptops
-      if (code === "KeyF") {
-        toggleFullscreen();
-        return;
-      }
 
       if (code === "Escape" || code === "KeyP") {
         if (overlayRef.current === "none") { engine.paused = true; engine.clearKeys(); audio.pauseBlip(); setOv("pause"); }
@@ -270,6 +272,7 @@ export default function GameCanvas(props: Props) {
       else if (code === "ShiftLeft" || code === "ShiftRight" || code === "KeyX") engine.setKey("run", true);
     };
     const up = (ev: KeyboardEvent) => {
+      if (isEditableTarget(ev.target)) return;
       const code = ev.code;
       if (code === "ArrowLeft" || code === "KeyA") engine.setKey("left", false);
       else if (code === "ArrowRight" || code === "KeyD") engine.setKey("right", false);
@@ -286,13 +289,14 @@ export default function GameCanvas(props: Props) {
     window.addEventListener("blur", blur);
     return () => {
       window.clearTimeout(t);
+      if (bossTimer) window.clearTimeout(bossTimer);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
       engine.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [level, levelIdx, toggleFullscreen]);
+  }, [level, levelIdx]);
 
   // Trigger celebratory confetti burst on World Clear and Victory
   useEffect(() => {
