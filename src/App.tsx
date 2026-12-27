@@ -70,11 +70,35 @@ const FoxMascot = ({ isHappy }: { isHappy?: boolean }) => {
   const pupilRef = useRef<SVGGElement | null>(null);
 
   useEffect(() => {
-    let rafId: number;
+    let rafId: number | null = null;
     let targetX = 0;
     let targetY = 0;
     let currentX = 0;
     let currentY = 0;
+
+    const startLoop = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(update);
+    };
+
+    const update = () => {
+      rafId = null;
+      currentX += (targetX - currentX) * 0.24;
+      currentY += (targetY - currentY) * 0.24;
+
+      if (pupilRef.current) {
+        pupilRef.current.style.transform = `translate(${currentX.toFixed(2)}px, ${currentY.toFixed(2)}px)`;
+      }
+      if (Math.abs(targetX - currentX) > 0.02 || Math.abs(targetY - currentY) > 0.02) {
+        rafId = requestAnimationFrame(update);
+      } else {
+        currentX = targetX;
+        currentY = targetY;
+        if (pupilRef.current) {
+          pupilRef.current.style.transform = `translate(${currentX.toFixed(2)}px, ${currentY.toFixed(2)}px)`;
+        }
+      }
+    };
 
     const onPointerMove = (e: MouseEvent | TouchEvent | PointerEvent) => {
       if (!svgRef.current) return;
@@ -105,22 +129,14 @@ const FoxMascot = ({ isHappy }: { isHappy?: boolean }) => {
         const factor = Math.min(dist / 140, 1) * maxShift;
         targetX = (dx / dist) * factor;
         targetY = (dy / dist) * factor;
+        startLoop();
       }
     };
 
     const onPointerReset = () => {
       targetX = 0;
       targetY = 0;
-    };
-
-    const update = () => {
-      currentX += (targetX - currentX) * 0.24;
-      currentY += (targetY - currentY) * 0.24;
-
-      if (pupilRef.current) {
-        pupilRef.current.style.transform = `translate(${currentX.toFixed(2)}px, ${currentY.toFixed(2)}px)`;
-      }
-      rafId = requestAnimationFrame(update);
+      startLoop();
     };
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -131,10 +147,8 @@ const FoxMascot = ({ isHappy }: { isHappy?: boolean }) => {
     document.addEventListener("mouseleave", onPointerReset);
     window.addEventListener("touchend", onPointerReset);
 
-    rafId = requestAnimationFrame(update);
-
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId !== null) cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerMove);
       window.removeEventListener("touchmove", onPointerMove);
@@ -586,7 +600,10 @@ function MenuScreen(props: {
   onToggleScanlines: () => void; onCycleTouchMode: () => void;
   onToggleFullscreen: () => void;
 }) {
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const moonRef = useRef<HTMLDivElement | null>(null);
+  const mtn1Ref = useRef<SVGSVGElement | null>(null);
+  const mtn2Ref = useRef<SVGSVGElement | null>(null);
+  const mascotRef = useRef<HTMLDivElement | null>(null);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [customProfileInput, setCustomProfileInput] = useState("");
   const availableProfiles = getAvailableProfiles();
@@ -601,7 +618,21 @@ function MenuScreen(props: {
       }}
       onMouseMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
-        setTilt({ x: (e.clientX - r.left) / r.width - 0.5, y: (e.clientY - r.top) / r.height - 0.5 });
+        if (r.width === 0 || r.height === 0) return;
+        const tx = (e.clientX - r.left) / r.width - 0.5;
+        const ty = (e.clientY - r.top) / r.height - 0.5;
+        if (moonRef.current) {
+          moonRef.current.style.transform = `translate(${(tx * 8).toFixed(2)}px, ${(ty * 5).toFixed(2)}px)`;
+        }
+        if (mtn1Ref.current) {
+          mtn1Ref.current.style.transform = `translateX(${(tx * -14).toFixed(2)}px)`;
+        }
+        if (mtn2Ref.current) {
+          mtn2Ref.current.style.transform = `translateX(${(tx * -26).toFixed(2)}px)`;
+        }
+        if (mascotRef.current) {
+          mascotRef.current.style.transform = `translate(${(tx * 14).toFixed(2)}px, ${(ty * 10).toFixed(2)}px)`;
+        }
       }}
     >
       {/* Background layer container with strict overflow-hidden - locks mountain SVGs and effects from horizontal bleeding */}
@@ -625,11 +656,11 @@ function MenuScreen(props: {
 
         {/* moon with pixel crater shading in open upper right sky */}
         <div
+          ref={moonRef}
           className="absolute rounded-full pointer-events-none transition-transform duration-500 ease-out z-0 top-[52px] sm:top-14 md:top-8 right-3 sm:right-6 md:right-14 w-[54px] h-[54px] sm:w-[68px] sm:h-[68px] md:w-[78px] md:h-[78px]"
           style={{
             background: "#ffc94d",
             boxShadow: "0 0 32px 8px rgba(255,201,77,0.25), inset -10px -7px 0 rgba(224,152,38,0.6)",
-            transform: `translate(${tilt.x * 8}px, ${tilt.y * 5}px)`,
           }}
         >
           {/* subtle pixel craters */}
@@ -647,10 +678,10 @@ function MenuScreen(props: {
         ))}
 
         {/* mountain silhouettes with parallax contained cleanly inside background */}
-        <svg className="absolute bottom-0 w-full pointer-events-none transition-transform duration-500 ease-out" viewBox="0 0 1440 240" preserveAspectRatio="none" style={{ height: "30%", width: "112%", left: "-6%", transform: `translateX(${tilt.x * -14}px)` }}>
+        <svg ref={mtn1Ref} className="absolute bottom-0 w-full pointer-events-none transition-transform duration-500 ease-out" viewBox="0 0 1440 240" preserveAspectRatio="none" style={{ height: "30%", width: "112%", left: "-6%" }}>
           <path d="M0 240 L0 150 Q240 60 480 140 Q720 220 960 120 Q1200 40 1440 130 L1440 240 Z" fill="#0c2331" />
         </svg>
-        <svg className="absolute bottom-0 w-full pointer-events-none transition-transform duration-500 ease-out" viewBox="0 0 1440 240" preserveAspectRatio="none" style={{ height: "22%", width: "112%", left: "-6%", transform: `translateX(${tilt.x * -26}px)` }}>
+        <svg ref={mtn2Ref} className="absolute bottom-0 w-full pointer-events-none transition-transform duration-500 ease-out" viewBox="0 0 1440 240" preserveAspectRatio="none" style={{ height: "22%", width: "112%", left: "-6%" }}>
           <path d="M0 240 L0 190 Q300 120 640 185 Q980 245 1240 175 Q1360 145 1440 165 L1440 240 Z" fill="#071620" />
         </svg>
       </div>
@@ -799,8 +830,8 @@ function MenuScreen(props: {
 
           {/* Right Column: Floating Island Hero Stage (Tablet & Desktop view - side-by-side on iPad!) */}
           <div
+            ref={mascotRef}
             className="hidden md:block shrink-0 transition-transform duration-500 ease-out scale-90 lg:scale-100"
-            style={{ transform: `translate(${tilt.x * 14}px, ${tilt.y * 10}px)` }}
           >
             <FloatingIsland onPet={() => { props.audio.unlock(); props.audio.coin(); }} />
           </div>
